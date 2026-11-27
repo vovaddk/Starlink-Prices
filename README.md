@@ -50,9 +50,9 @@ EXCHANGE_RATE_API_KEY=your-key npm run build
 
 To refresh the committed snapshot, replace the numbers in `src/data/rates.json` (same currency list) and update `updatedAt`.
 
-### Security note: rotate the old key
+### Security note: the old key is revoked
 
-Earlier versions of this repository hard-coded an ExchangeRate-API key in `main.py` and in the page’s JavaScript. The key is gone from the working tree, but **it is still in the git history**, so treat it as public: revoke or rotate it in the ExchangeRate-API dashboard and use a new key only through the `EXCHANGE_RATE_API_KEY` secret.
+Earlier versions of this repository hard-coded an ExchangeRate-API key in `main.py` and in the page’s JavaScript. That key has been revoked; it still appears in the git history but no longer works. Keys are now read only at build time from the `EXCHANGE_RATE_API_KEY` secret and never reach the browser.
 
 ## Project structure
 
