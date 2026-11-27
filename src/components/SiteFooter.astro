@@ -1,0 +1,78 @@
+---
+import type { RatesResult } from '../lib/rates';
+
+interface Props {
+  rates: RatesResult;
+}
+
+const { rates } = Astro.props;
+const updated = new Date(rates.updatedAt);
+const updatedLabel = new Intl.DateTimeFormat('en-GB', {
+  dateStyle: 'long',
+  timeZone: 'UTC',
+}).format(updated);
+---
+
+<footer class="footer">
+  <div class="footer__inner">
+    <div class="footer__notes">
+      <p>
+        Kit prices come from a saved copy of Starlink’s public pricing data and are stored in each
+        country’s own currency. They are converted with exchange rates from{' '}
+        <a href="https://www.exchangerate-api.com/" rel="noopener">
+          ExchangeRate-API
+        </a>
+        , last updated <time datetime={rates.updatedAt}>{updatedLabel}</time>. The site rebuilds
+        every day to pick up new rates.
+      </p>
+      <p>
+        Prices are for the hardware kit only, without shipping, taxes added at checkout or a
+        subscription. Check the official order page before you buy.
+      </p>
+    </div>
+    <div class="footer__meta">
+      <p>Practice project — not affiliated with Starlink or SpaceX.</p>
+      <p>
+        <a href="https://github.com/vovaddk/Starlink-Prices" rel="noopener">
+          Source on GitHub
+        </a>
+      </p>
+    </div>
+  </div>
+</footer>
+
+<style>
+  .footer {
+    border-top: 1px solid var(--rule);
+    background: var(--surface);
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+
+  .footer__inner {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr);
+    gap: var(--space-8);
+    width: var(--page);
+    margin-inline: auto;
+    padding-block: var(--space-8) var(--space-12);
+  }
+
+  .footer__notes,
+  .footer__meta {
+    display: grid;
+    align-content: start;
+    gap: var(--space-3);
+    max-width: 68ch;
+  }
+
+  .footer__meta {
+    color: var(--ink);
+  }
+
+  @media (max-width: 40rem) {
+    .footer__inner {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>

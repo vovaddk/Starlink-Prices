@@ -1,0 +1,235 @@
+---
+import type { PriceRow } from '../lib/prices';
+
+interface Props {
+  rows: PriceRow[];
+}
+
+const { rows } = Astro.props;
+type Kit = 'mini' | 'standard';
+
+const priced = (kit: Kit) =>
+  rows
+    .filter((r): r is PriceRow & Record<Kit, number> => r[kit] !== null)
+    .sort((a, b) => a[kit] - b[kit]);
+
+const kits = (['mini', 'standard'] as const).flatMap((kit) => {
+  const list = priced(kit);
+  const low = list[0];
+  const high = list.at(-1);
+  if (!low || !high) return [];
+  const label = kit === 'mini' ? 'Mini' : 'Standard';
+  return [{ kit, label, list, low, high, missing: rows.length - list.length }];
+});
+
+// Shared scale for both strips, padded to round EUR steps.
+const all = kits.flatMap((k) => k.list.map((r) => r[k.kit]));
+const min = Math.floor(Math.min(...all) / 50) * 50;
+const max = Math.ceil(Math.max(...all) / 50) * 50;
+const pos = (eur: number) => ((eur - min) / (max - min)) * 100;
+const ticks = [min, Math.round((min + max) / 2 / 50) * 50, max];
+const eur = (n: number) => `€${Math.round(n)}`;
+---
+
+<header class="intro">
+  <div class="intro__inner">
+    <p class="intro__brand">Starlink Prices</p>
+    <h1 class="intro__title">What a Starlink kit costs, country by country</h1>
+    <p class="intro__lead">
+      Mini and Standard kit prices in {rows.length} markets across Europe, Ukraine included,
+      converted to one currency so you can compare them side by side.
+    </p>
+
+    <figure class="range">
+      <div class="range__plot" aria-hidden="true">
+        {kits.map((k) => (
+          <div class="range__row">
+            <span class="range__label">{k.label}</span>
+            <div class={`range__track range__track--${k.kit}`}>
+              {k.list.map((r) => (
+                <span
+                  class="range__dot"
+                  style={`--x:${pos(r[k.kit]).toFixed(2)}%;--d:${Math.round(pos(r[k.kit]) * 6)}ms`}
+                />
+              ))}
+            </div>
+          </div>
+        ))}
+        <div class="range__axis">
+          {ticks.map((t) => (
+            <span style={`--x:${pos(t).toFixed(2)}%`} data-eur={t}>
+              {eur(t)}
+            </span>
+          ))}
+        </div>
+      </div>
+      <figcaption class="range__caption">
+        {kits.map((k) => (
+          <p>
+            The {k.label} costs from <strong data-eur={k.low[k.kit]}>{eur(k.low[k.kit])}</strong> in{' '}
+            {k.low.name} to <strong data-eur={k.high[k.kit]}>{eur(k.high[k.kit])}</strong> in{' '}
+            {k.high.name}.
+            {k.missing > 0 &&
+              ` ${k.missing} ${k.missing === 1 ? 'market does' : 'markets do'} not sell it yet.`}
+          </p>
+        ))}
+      </figcaption>
+    </figure>
+  </div>
+</header>
+
+<style>
+  .intro {
+    padding-block: clamp(var(--space-8), 6vw, var(--space-16)) var(--space-8);
+  }
+
+  .intro__inner {
+    width: var(--page);
+    margin-inline: auto;
+  }
+
+  .intro__brand {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    font-weight: 600;
+    font-variation-settings: 'wdth' 112;
+    color: var(--muted);
+  }
+
+  .intro__brand::before {
+    content: '';
+    width: 0.6rem;
+    height: 0.6rem;
+    border-radius: 50%;
+    background: var(--signal);
+  }
+
+  .intro__title {
+    max-width: 16ch;
+    margin-top: var(--space-4);
+    font-size: var(--step-4);
+    font-weight: 700;
+    font-variation-settings: 'wdth' 125;
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  .intro__lead {
+    max-width: 52ch;
+    margin-top: var(--space-6);
+    font-size: var(--step-1);
+    line-height: 1.5;
+    color: var(--muted);
+    text-wrap: pretty;
+  }
+
+  .range {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: var(--space-8) var(--space-12);
+    align-items: end;
+    margin: var(--space-12) 0 0;
+    padding-top: var(--space-6);
+    border-top: 1px solid var(--rule);
+  }
+
+  .range__row {
+    display: grid;
+    grid-template-columns: 5.5rem 1fr;
+    align-items: center;
+    min-height: 2.5rem;
+  }
+
+  .range__label {
+    font-size: var(--step--1);
+    font-weight: 600;
+  }
+
+  .range__track {
+    position: relative;
+    height: 1.25rem;
+    margin-inline: 0.5rem;
+    background: linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat;
+  }
+
+  .range__dot {
+    position: absolute;
+    top: 50%;
+    left: var(--x);
+    width: 0.875rem;
+    height: 0.875rem;
+    border-radius: 50%;
+    background: var(--dot);
+    opacity: 0.35;
+    translate: -50% -50%;
+    animation: drop 700ms var(--ease) both;
+    animation-delay: var(--d);
+  }
+
+  .range__track--mini {
+    --dot: var(--bar-mini);
+  }
+
+  .range__track--standard {
+    --dot: var(--bar-standard);
+  }
+
+  .range__axis {
+    position: relative;
+    height: 1.5rem;
+    margin: var(--space-1) 0.5rem 0 calc(5.5rem + 0.5rem);
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+  }
+
+  .range__axis span {
+    position: absolute;
+    left: var(--x);
+    translate: -50% 0;
+  }
+
+  .range__axis span:first-child {
+    translate: 0 0;
+  }
+
+  .range__axis span:last-child {
+    translate: -100% 0;
+  }
+
+  .range__caption {
+    display: grid;
+    gap: var(--space-3);
+    max-width: 44ch;
+    text-wrap: pretty;
+  }
+
+  .range__caption strong {
+    font-variant-numeric: tabular-nums;
+  }
+
+  @keyframes drop {
+    from {
+      opacity: 0;
+      translate: -50% -160%;
+    }
+  }
+
+  @media (max-width: 52rem) {
+    .range {
+      grid-template-columns: 1fr;
+    }
+  }
+
+  @media (max-width: 30rem) {
+    .range__row {
+      grid-template-columns: 4.5rem 1fr;
+    }
+
+    .range__axis {
+      margin-left: calc(4.5rem + 0.5rem);
+    }
+  }
+</style>

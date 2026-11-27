@@ -1,0 +1,415 @@
+---
+import { DISPLAY_CURRENCIES, formatPrice, type PriceRow } from '../lib/prices';
+import type { RatesResult } from '../lib/rates';
+
+interface Props {
+  rows: PriceRow[];
+  rates: RatesResult;
+}
+
+const { rows, rates } = Astro.props;
+
+const currencyNames = new Intl.DisplayNames(['en'], { type: 'currency' });
+const displayRates = Object.fromEntries(DISPLAY_CURRENCIES.map((c) => [c, rates.rates[c]]));
+const maxOf = (kit: 'mini' | 'standard') => Math.max(...rows.map((r) => r[kit] ?? 0));
+const max = { mini: maxOf('mini'), standard: maxOf('standard') };
+const kits = [
+  { key: 'mini', label: 'Mini' },
+  { key: 'standard', label: 'Standard' },
+] as const;
+const sortOptions = [
+  ['name-asc', 'Country, A to Z'],
+  ['name-desc', 'Country, Z to A'],
+  ['mini-asc', 'Mini, lowest price first'],
+  ['mini-desc', 'Mini, highest price first'],
+  ['standard-asc', 'Standard, lowest price first'],
+  ['standard-desc', 'Standard, highest price first'],
+] as const;
+---
+
+<section class="prices" id="prices" aria-labelledby="prices-title" tabindex="-1">
+  <div class="prices__inner">
+    <h2 class="prices__title" id="prices-title">
+      Prices by country
+    </h2>
+
+    <form class="toolbar" role="search" aria-label="Filter and sort prices" data-toolbar>
+      <div class="field field--search">
+        <label for="q">Search countries</label>
+        <input
+          id="q"
+          name="q"
+          type="search"
+          autocomplete="off"
+          spellcheck="false"
+          placeholder="For example, Poland"
+        />
+      </div>
+      <div class="field">
+        <label for="currency">Show prices in</label>
+        <select id="currency" name="currency">
+          {DISPLAY_CURRENCIES.map((c) => (
+            <option value={c}>
+              {currencyNames.of(c)} ({c})
+            </option>
+          ))}
+        </select>
+      </div>
+      <div class="field">
+        <label for="sort">Sort by</label>
+        <select id="sort" name="sort">
+          {sortOptions.map(([value, label]) => (
+            <option value={value}>{label}</option>
+          ))}
+        </select>
+      </div>
+    </form>
+
+    <p class="status" id="status" role="status">
+      Showing all {rows.length} markets
+    </p>
+
+    <div class="table-wrap">
+      <table class="table" aria-describedby="status">
+        <caption class="visually-hidden">
+          Starlink kit prices by country, in<span data-currency-label>EUR</span>. Column headers
+          sort the table.
+        </caption>
+        <thead>
+          <tr>
+            <th scope="col" data-sort-key="name" aria-sort="ascending">
+              <button type="button">
+                Country<span class="sort-icon" aria-hidden="true"></span>
+              </button>
+            </th>
+            {kits.map((k) => (
+              <th scope="col" data-sort-key={k.key} class="num">
+                <button type="button">
+                  <span>
+                    <span class="long">Starlink </span>
+                    {k.label}
+                  </span>
+                  <span class="sort-icon" aria-hidden="true" />
+                </button>
+              </th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((r) => (
+            <tr data-name={r.name} data-mini={r.mini ?? ''} data-standard={r.standard ?? ''}>
+              <th scope="row">{r.name}</th>
+              {kits.map((k) => {
+                const value = r[k.key];
+                return (
+                  <td class="num">
+                    {value === null ? (
+                      <span class="na">Not sold</span>
+                    ) : (
+                      <>
+                        <span class="price" data-eur={value}>
+                          {formatPrice(value, 'EUR', rates.rates)}
+                        </span>
+                        <span
+                          class={`bar bar--${k.key}`}
+                          style={`--w:${((value / max[k.key]) * 100).toFixed(1)}%`}
+                          aria-hidden="true"
+                        />
+                      </>
+                    )}
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    <div class="empty" data-empty hidden>
+      <p>
+        No country matches “<span data-empty-query></span>”. Check the spelling or clear the search.
+      </p>
+      <button type="button" class="empty__clear" data-clear>
+        Clear search
+      </button>
+    </div>
+  </div>
+</section>
+
+<script is:inline type="application/json" id="rates-data" set:html={JSON.stringify(displayRates)} />
+<script>
+  import { initPriceTable } from '../scripts/price-table';
+  initPriceTable();
+</script>
+
+<style>
+  .prices {
+    padding-block: var(--space-8) var(--space-16);
+  }
+
+  .prices:focus {
+    outline: none;
+  }
+
+  .prices__inner {
+    width: var(--page);
+    margin-inline: auto;
+  }
+
+  .prices__title {
+    font-size: 1.75rem;
+    font-weight: 700;
+    font-variation-settings: 'wdth' 118;
+    letter-spacing: -0.01em;
+  }
+
+  .toolbar {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr);
+    gap: var(--space-4);
+    margin-top: var(--space-6);
+    padding: var(--space-4) 0;
+    background: var(--paper);
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .field {
+    display: grid;
+    gap: var(--space-1);
+    min-width: 0;
+  }
+
+  .field label {
+    font-size: var(--step--1);
+    font-weight: 600;
+  }
+
+  .field input,
+  .field select {
+    width: 100%;
+    min-height: 2.75rem;
+    padding: 0 var(--space-3);
+    border: 1px solid var(--rule);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--ink);
+    font: inherit;
+    transition: border-color 160ms var(--ease);
+  }
+
+  .field input:hover,
+  .field select:hover {
+    border-color: #9aa4b2;
+  }
+
+  .field input::placeholder {
+    color: #6b7584;
+  }
+
+  .field input:focus-visible,
+  .field select:focus-visible {
+    outline-offset: 0;
+    border-color: var(--signal);
+  }
+
+  .status {
+    margin-top: var(--space-4);
+    font-size: var(--step--1);
+    color: var(--muted);
+  }
+
+  .table-wrap {
+    margin-top: var(--space-3);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    overflow: hidden;
+  }
+
+  .table {
+    width: 100%;
+    border-collapse: collapse;
+    font-variant-numeric: tabular-nums;
+  }
+
+  thead th {
+    padding: 0;
+    border-bottom: 1px solid var(--rule);
+    text-align: left;
+    font-size: var(--step--1);
+  }
+
+  thead button {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    width: 100%;
+    padding: var(--space-4) var(--space-6);
+    border: 0;
+    background: none;
+    color: var(--muted);
+    font: inherit;
+    font-weight: 600;
+    text-align: inherit;
+    cursor: pointer;
+  }
+
+  thead button:hover,
+  th[aria-sort] button {
+    color: var(--ink);
+  }
+
+  thead button:focus-visible {
+    outline-offset: -3px;
+  }
+
+  .sort-icon {
+    width: 0.6rem;
+    height: 0.6rem;
+    border-right: 2px solid currentColor;
+    border-bottom: 2px solid currentColor;
+    opacity: 0.25;
+    rotate: 45deg;
+    translate: 0 -0.15rem;
+    transition:
+      rotate 200ms var(--ease),
+      opacity 200ms var(--ease);
+  }
+
+  th[aria-sort] .sort-icon {
+    opacity: 1;
+    color: var(--signal);
+  }
+
+  th[aria-sort='descending'] .sort-icon {
+    rotate: 225deg;
+    translate: 0 0.15rem;
+  }
+
+  tbody tr + tr > * {
+    border-top: 1px solid var(--rule-soft);
+  }
+
+  tbody tr:hover {
+    background: #f7f8fa;
+  }
+
+  tbody th,
+  tbody td {
+    padding: var(--space-3) var(--space-6);
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  tbody th {
+    font-weight: 600;
+  }
+
+  .num {
+    width: 32%;
+  }
+
+  td.num {
+    position: relative;
+  }
+
+  .price {
+    display: inline-block;
+    min-width: 5ch;
+    font-weight: 600;
+  }
+
+  .bar {
+    display: block;
+    width: var(--w);
+    max-width: 100%;
+    height: 4px;
+    margin-top: 0.3rem;
+    border-radius: 2px;
+    transform-origin: left;
+    animation: grow 600ms var(--ease) both;
+  }
+
+  .bar--mini {
+    background: var(--bar-mini);
+  }
+
+  .bar--standard {
+    background: var(--bar-standard);
+    opacity: 0.75;
+  }
+
+  .na {
+    color: var(--muted);
+    font-style: italic;
+  }
+
+  .empty {
+    display: grid;
+    justify-items: start;
+    gap: var(--space-3);
+    margin-top: var(--space-4);
+    padding: var(--space-6);
+    border: 1px dashed var(--rule);
+    border-radius: var(--radius);
+  }
+
+  .empty[hidden] {
+    display: none;
+  }
+
+  .empty__clear {
+    min-height: 2.75rem;
+    padding: 0 var(--space-4);
+    border: 0;
+    border-radius: 8px;
+    background: var(--ink);
+    color: #fff;
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+  }
+
+  @keyframes grow {
+    from {
+      transform: scaleX(0);
+    }
+  }
+
+  @media (max-width: 52rem) {
+    .toolbar {
+      grid-template-columns: 1fr 1fr;
+    }
+
+    .field--search {
+      grid-column: 1 / -1;
+    }
+  }
+
+  @media (max-width: 40rem) {
+    .toolbar {
+      position: static;
+    }
+
+    thead button {
+      padding: var(--space-3);
+    }
+
+    tbody th,
+    tbody td {
+      padding: var(--space-3);
+    }
+
+    .num {
+      width: 30%;
+    }
+
+    .long {
+      display: none;
+    }
+  }
+</style>

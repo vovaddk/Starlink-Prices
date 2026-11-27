@@ -1,0 +1,37 @@
+---
+import Base from '../layouts/Base.astro';
+import Intro from '../components/Intro.astro';
+import PriceTable from '../components/PriceTable.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import { readDataset } from '../lib/dataset';
+import { extractKits, toRows } from '../lib/prices';
+import { loadRates } from '../lib/rates';
+
+const rates = await loadRates();
+const rows = toRows(extractKits(await readDataset()), rates.rates);
+
+const title = 'Starlink kit prices in Europe and Ukraine';
+const description = `Compare Starlink Mini and Standard kit prices in ${rows.length} European markets and Ukraine. Search, sort and convert to 10 currencies.`;
+const pageUrl = new URL(import.meta.env.BASE_URL, Astro.site).href;
+
+const jsonLd = {
+  '@context': 'https://schema.org',
+  '@type': 'Dataset',
+  name: title,
+  description,
+  url: pageUrl,
+  isAccessibleForFree: true,
+  dateModified: rates.updatedAt,
+  spatialCoverage: 'Europe',
+  variableMeasured: ['Starlink Mini kit price (EUR)', 'Starlink Standard kit price (EUR)'],
+  creator: { '@type': 'Person', name: 'vovaddk', url: 'https://github.com/vovaddk' },
+};
+---
+
+<Base title={title} description={description} jsonLd={jsonLd}>
+  <main>
+    <Intro rows={rows} />
+    <PriceTable rows={rows} rates={rates} />
+  </main>
+  <SiteFooter rates={rates} />
+</Base>
